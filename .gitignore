@@ -7,3 +7,7 @@ src/test/
 config/ai-local.yml
 config/application-local.yml
 src/main/resources/application-local.yml
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+frontend/src/*.test.ts
