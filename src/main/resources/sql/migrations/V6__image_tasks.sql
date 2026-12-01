@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS image_tasks (
+    id VARCHAR(36) PRIMARY KEY COMMENT '图片任务唯一标识',
+    project_id VARCHAR(36) NOT NULL COMMENT '所属项目标识',
+    shot_id VARCHAR(36) NULL COMMENT '生成素材关联的可选分镜标识',
+    model VARCHAR(128) NOT NULL COMMENT '创建时确定的拥有者与模型名称',
+    prompt LONGTEXT NOT NULL COMMENT '创建时确定的图片提示词',
+    resolution VARCHAR(16) NOT NULL COMMENT '图片分辨率',
+    aspect_ratio VARCHAR(32) NOT NULL COMMENT '图片画幅',
+    output_format VARCHAR(16) NOT NULL COMMENT '图片输出格式',
+    reference_asset_ids_json LONGTEXT NOT NULL COMMENT '有序参考素材标识快照',
+    input_hash VARCHAR(64) NOT NULL COMMENT '同项目活动任务去重的输入摘要',
+    status VARCHAR(32) NOT NULL COMMENT '持久化图片任务状态',
+    prediction_id VARCHAR(100) NULL COMMENT '上游预测任务标识',
+    output_asset_id VARCHAR(36) NULL COMMENT '成功后托管的原图素材标识',
+    error_message VARCHAR(255) NULL COMMENT '可公开的中文错误或待核对信息',
+    created_at VARCHAR(30) NOT NULL COMMENT '创建时间',
+    updated_at VARCHAR(30) NOT NULL COMMENT '最后更新时间',
+    INDEX idx_image_tasks_active_input (project_id, model, input_hash, status),
+    INDEX idx_image_tasks_pending (status, created_at),
+    CONSTRAINT fk_image_tasks_project FOREIGN KEY (project_id) REFERENCES projects(id),
+    CONSTRAINT fk_image_tasks_shot FOREIGN KEY (shot_id) REFERENCES shots(id),
+    CONSTRAINT fk_image_tasks_output_asset FOREIGN KEY (output_asset_id) REFERENCES assets(id)
+) COMMENT='图片生成任务与输入快照';

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai168.vedio.mapper.ImageTaskMapper">
+    <resultMap id="ImageTaskResultMap" type="com.ai168.vedio.entity.ImageTask">
+        <id property="id" column="id"/>
+        <result property="projectId" column="project_id"/>
+        <result property="shotId" column="shot_id"/>
+        <result property="provider" column="provider"/>
+        <result property="model" column="model"/>
+        <result property="size" column="image_size"/>
+        <result property="quality" column="image_quality"/>
+        <result property="prompt" column="prompt"/>
+        <result property="resolution" column="resolution"/>
+        <result property="aspectRatio" column="aspect_ratio"/>
+        <result property="outputFormat" column="output_format"/>
+        <result property="referenceAssetIdsJson" column="reference_asset_ids_json"/>
+        <result property="inputHash" column="input_hash"/>
+        <result property="status" column="status"/>
+        <result property="predictionId" column="prediction_id"/>
+        <result property="outputAssetId" column="output_asset_id"/>
+        <result property="errorMessage" column="error_message"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="lockProject" resultType="java.lang.String">
+        SELECT id
+        FROM projects
+        WHERE id = #{projectId}
+        FOR UPDATE
+    </select>
+
+    <insert id="insert">
+        INSERT INTO image_tasks (
+            id, project_id, shot_id, provider, model, image_size, image_quality, prompt, resolution, aspect_ratio,
+            output_format, reference_asset_ids_json, input_hash, status,
+            prediction_id, output_asset_id, error_message, created_at, updated_at
+        ) VALUES (
+            #{id}, #{projectId}, #{shotId}, #{provider}, #{model}, #{size}, #{quality},
+            #{prompt}, #{resolution}, #{aspectRatio},
+            #{outputFormat}, #{referenceAssetIdsJson}, #{inputHash}, #{status},
+            #{predictionId}, #{outputAssetId}, #{errorMessage}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <select id="countActiveByInput" resultType="int">
+        SELECT COUNT(*)
+        FROM image_tasks
+        WHERE project_id = #{projectId}
+          AND provider = #{provider}
+          AND model = #{model}
+          AND input_hash = #{inputHash}
+          AND (shot_id = #{shotId} OR (shot_id IS NULL AND #{shotId} IS NULL))
+          AND status IN ('QUEUED', 'SUBMITTING', 'PROCESSING')
+    </select>
+
+    <select id="selectById" resultMap="ImageTaskResultMap">
+        SELECT *
+        FROM image_tasks
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectForUpdate" resultMap="ImageTaskResultMap">
+        SELECT *
+        FROM image_tasks
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="selectByProjectId" resultMap="ImageTaskResultMap">
+        SELECT *
+        FROM image_tasks
+        WHERE project_id = #{projectId}
+        ORDER BY created_at DESC, id DESC
+    </select>
+
+    <select id="selectPending" resultMap="ImageTaskResultMap">
+        SELECT *
+        FROM image_tasks
+        WHERE status IN ('QUEUED', 'PROCESSING')
+        ORDER BY created_at, id
+        LIMIT 50
+    </select>
+
+    <update id="claimQueued">
+        UPDATE image_tasks
+        SET status = 'SUBMITTING',
+            error_message = #{errorMessage},
+            updated_at = #{updatedAt}
+        WHERE id = #{id} AND status = 'QUEUED'
+    </update>
+
+    <update id="updateState">
+        UPDATE image_tasks
+        SET status = #{task.status},
+            prediction_id = #{task.predictionId},
+            output_asset_id = #{task.outputAssetId},
+            error_message = #{task.errorMessage},
+            updated_at = #{task.updatedAt}
+        WHERE id = #{task.id} AND status = #{expectedStatus}
+    </update>
+
+    <update id="complete">
+        UPDATE image_tasks
+        SET status = 'SUCCEEDED',
+            output_asset_id = #{outputAssetId},
+            error_message = NULL,
+            updated_at = #{updatedAt}
+        WHERE id = #{id} AND status = 'PROCESSING'
+    </update>
+
+    <update id="completeSubmitted">
+        UPDATE image_tasks
+        SET status = 'SUCCEEDED',
+            output_asset_id = #{outputAssetId},
+            error_message = NULL,
+            updated_at = #{updatedAt}
+        WHERE id = #{id} AND status = 'SUBMITTING'
+    </update>
+
+    <update id="closeReview">
+        UPDATE image_tasks
+        SET status = 'CLOSED',
+            error_message = #{task.errorMessage},
+            updated_at = #{task.updatedAt}
+        WHERE id = #{task.id}
+          AND provider IN ('openai', 'relay')
+          AND status = 'SUBMITTING'
+          AND output_asset_id IS NULL
+          AND updated_at = #{expectedUpdatedAt}
+    </update>
+</mapper>
