@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai168.vedio.mapper.WorkflowNodeMapper">
+    <resultMap id="WorkflowNodeResultMap" type="com.ai168.vedio.entity.WorkflowNode">
+        <id property="id" column="id"/>
+        <result property="workflowId" column="workflow_id"/>
+        <result property="nodeKey" column="node_key"/>
+        <result property="type" column="node_type"/>
+        <result property="title" column="title"/>
+        <result property="content" column="content"/>
+        <result property="positionX" column="position_x"/>
+        <result property="positionY" column="position_y"/>
+        <result property="configJson" column="config_json"/>
+        <result property="revision" column="revision"/>
+        <result property="stale" column="stale"/>
+        <result property="status" column="status"/>
+        <result property="outputType" column="output_type"/>
+        <result property="outputId" column="output_id"/>
+        <result property="deleted" column="deleted"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="WorkflowNodeColumns">
+        id, workflow_id, node_key, node_type, title, content,
+        position_x, position_y, config_json, revision, stale, status,
+        output_type, output_id, deleted, sort_order, created_at, updated_at
+    </sql>
+
+    <select id="selectByWorkflowId" resultMap="WorkflowNodeResultMap">
+        SELECT
+        <include refid="WorkflowNodeColumns"/>
+        FROM workflow_nodes
+        WHERE workflow_id = #{workflowId} AND deleted = FALSE
+        ORDER BY sort_order, node_key
+    </select>
+
+    <select id="selectAllByWorkflowId" resultMap="WorkflowNodeResultMap">
+        SELECT
+        <include refid="WorkflowNodeColumns"/>
+        FROM workflow_nodes
+        WHERE workflow_id = #{workflowId}
+        ORDER BY sort_order, node_key
+    </select>
+
+    <select id="selectAllByWorkflowIdForUpdate" resultMap="WorkflowNodeResultMap">
+        SELECT
+        <include refid="WorkflowNodeColumns"/>
+        FROM workflow_nodes
+        WHERE workflow_id = #{workflowId}
+        ORDER BY sort_order, node_key
+        FOR UPDATE
+    </select>
+
+    <insert id="insert">
+        INSERT INTO workflow_nodes (
+            id, workflow_id, node_key, node_type, title, content,
+            position_x, position_y, config_json, revision, stale, status,
+            output_type, output_id, deleted, sort_order, created_at, updated_at
+        ) VALUES (
+            #{id}, #{workflowId}, #{nodeKey}, #{type}, #{title}, #{content},
+            #{positionX}, #{positionY}, #{configJson}, #{revision}, #{stale}, #{status},
+            #{outputType}, #{outputId}, #{deleted}, #{sortOrder}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE workflow_nodes
+        SET node_type = #{type},
+            title = #{title},
+            content = #{content},
+            position_x = #{positionX},
+            position_y = #{positionY},
+            config_json = #{configJson},
+            revision = #{revision},
+            stale = #{stale},
+            status = #{status},
+            deleted = #{deleted},
+            sort_order = #{sortOrder},
+            updated_at = #{updatedAt}
+        WHERE id = #{id} AND workflow_id = #{workflowId}
+    </update>
+
+    <update id="selectHistoricalResult">
+        UPDATE workflow_nodes
+        SET output_type = #{node.outputType},
+            output_id = #{node.outputId},
+            revision = #{node.revision},
+            status = 'SUCCEEDED',
+            stale = FALSE,
+            updated_at = #{node.updatedAt}
+        WHERE workflow_id = #{node.workflowId}
+          AND node_key = #{node.nodeKey}
+          AND revision = #{revision}
+          AND deleted = FALSE
+    </update>
+
+    <update id="softDeleteByWorkflowId">
+        UPDATE workflow_nodes
+        SET deleted = TRUE,
+            stale = TRUE,
+            revision = revision + 1
+        WHERE workflow_id = #{workflowId} AND deleted = FALSE
+    </update>
+
+    <update id="writeExecutionResult">
+        UPDATE workflow_nodes
+        SET output_type = #{outputType},
+            output_id = #{outputId},
+            status = 'SUCCEEDED',
+            stale = FALSE,
+            updated_at = #{updatedAt}
+        WHERE workflow_id = #{workflowId}
+          AND node_key = #{nodeKey}
+          AND revision = #{nodeRevision}
+          AND deleted = FALSE
+    </update>
+
+    <update id="writeExecutionStatus">
+        UPDATE workflow_nodes
+        SET status = #{status},
+            updated_at = #{updatedAt}
+        WHERE workflow_id = #{workflowId}
+          AND node_key = #{nodeKey}
+          AND revision = #{nodeRevision}
+          AND deleted = FALSE
+    </update>
+</mapper>

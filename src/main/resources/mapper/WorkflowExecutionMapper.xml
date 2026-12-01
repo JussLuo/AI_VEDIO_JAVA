@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai168.vedio.mapper.WorkflowExecutionMapper">
+    <resultMap id="ExecutionResult" type="com.ai168.vedio.entity.WorkflowExecution">
+        <id property="id" column="id"/>
+        <result property="workflowId" column="workflow_id"/>
+        <result property="projectId" column="project_id"/>
+        <result property="workflowRevision" column="workflow_revision"/>
+        <result property="requestId" column="request_id"/>
+        <result property="status" column="status"/>
+        <result property="graphSnapshotJson" column="graph_snapshot_json"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="lockWorkflow" resultType="string">
+        SELECT id
+        FROM workflows
+        WHERE id = #{workflowId}
+        FOR UPDATE
+    </select>
+
+    <insert id="insert">
+        INSERT INTO workflow_executions (
+            id, workflow_id, project_id, workflow_revision, request_id,
+            status, graph_snapshot_json, created_at, updated_at
+        ) VALUES (
+            #{id}, #{workflowId}, #{projectId}, #{workflowRevision}, #{requestId},
+            #{status}, #{graphSnapshotJson}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <select id="selectById" resultMap="ExecutionResult">
+        SELECT *
+        FROM workflow_executions
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByRequestId" resultMap="ExecutionResult">
+        SELECT *
+        FROM workflow_executions
+        WHERE workflow_id = #{workflowId}
+          AND request_id = #{requestId}
+    </select>
+
+    <select id="selectByWorkflowId" resultMap="ExecutionResult">
+        SELECT *
+        FROM workflow_executions
+        WHERE workflow_id = #{workflowId}
+        ORDER BY created_at DESC, id DESC
+    </select>
+
+    <select id="selectPending" resultMap="ExecutionResult">
+        SELECT *
+        FROM workflow_executions
+        WHERE status IN ('QUEUED', 'RUNNING', 'NEEDS_REVIEW')
+        ORDER BY created_at, id
+    </select>
+
+    <update id="updateStatus">
+        UPDATE workflow_executions
+        SET status = #{status},
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectScriptId" resultType="string">
+        SELECT script_id
+        FROM workflow_scripts
+        WHERE workflow_id = #{workflowId}
+    </select>
+
+    <insert id="insertScriptBinding">
+        INSERT INTO workflow_scripts (workflow_id, script_id, created_at)
+        VALUES (#{workflowId}, #{scriptId}, #{createdAt})
+    </insert>
+</mapper>

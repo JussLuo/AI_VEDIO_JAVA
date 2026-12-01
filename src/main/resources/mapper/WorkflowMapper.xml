@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai168.vedio.mapper.WorkflowMapper">
+    <resultMap id="WorkflowResultMap" type="com.ai168.vedio.entity.Workflow">
+        <id property="id" column="id"/>
+        <result property="projectId" column="project_id"/>
+        <result property="name" column="name"/>
+        <result property="schemaVersion" column="schema_version"/>
+        <result property="revision" column="revision"/>
+        <result property="viewportX" column="viewport_x"/>
+        <result property="viewportY" column="viewport_y"/>
+        <result property="viewportZoom" column="viewport_zoom"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="WorkflowColumns">
+        id, project_id, name, schema_version, revision,
+        viewport_x, viewport_y, viewport_zoom, created_at, updated_at
+    </sql>
+
+    <insert id="insert">
+        INSERT INTO workflows (
+            id, project_id, name, schema_version, revision,
+            viewport_x, viewport_y, viewport_zoom, created_at, updated_at
+        ) VALUES (
+            #{id}, #{projectId}, #{name}, #{schemaVersion}, #{revision},
+            #{viewportX}, #{viewportY}, #{viewportZoom}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <select id="selectById" resultMap="WorkflowResultMap">
+        SELECT
+        <include refid="WorkflowColumns"/>
+        FROM workflows
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByIdForUpdate" resultMap="WorkflowResultMap">
+        SELECT
+        <include refid="WorkflowColumns"/>
+        FROM workflows
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="selectByProjectId" resultMap="WorkflowResultMap">
+        SELECT
+        <include refid="WorkflowColumns"/>
+        FROM workflows
+        WHERE project_id = #{projectId}
+        ORDER BY created_at DESC, id DESC
+    </select>
+
+    <update id="updateWithRevision">
+        UPDATE workflows
+        SET name = #{workflow.name},
+            schema_version = #{workflow.schemaVersion},
+            revision = revision + 1,
+            viewport_x = #{workflow.viewportX},
+            viewport_y = #{workflow.viewportY},
+            viewport_zoom = #{workflow.viewportZoom},
+            updated_at = #{workflow.updatedAt}
+        WHERE id = #{workflow.id} AND revision = #{expectedRevision}
+    </update>
+</mapper>

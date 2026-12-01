@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai168.vedio.mapper.WorkflowNodeExecutionMapper">
+    <resultMap id="NodeExecutionResult" type="com.ai168.vedio.entity.WorkflowNodeExecution">
+        <id property="id" column="id"/>
+        <result property="executionId" column="execution_id"/>
+        <result property="workflowId" column="workflow_id"/>
+        <result property="nodeKey" column="node_key"/>
+        <result property="type" column="node_type"/>
+        <result property="nodeRevision" column="node_revision"/>
+        <result property="title" column="title"/>
+        <result property="status" column="status"/>
+        <result property="inputSnapshotJson" column="input_snapshot_json"/>
+        <result property="taskType" column="task_type"/>
+        <result property="taskId" column="task_id"/>
+        <result property="outputType" column="output_type"/>
+        <result property="outputId" column="output_id"/>
+        <result property="errorMessage" column="error_message"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <insert id="insert">
+        INSERT INTO workflow_node_executions (
+            id, execution_id, workflow_id, node_key, node_type, node_revision,
+            title, status, input_snapshot_json, task_type, task_id,
+            output_type, output_id, error_message, sort_order, created_at, updated_at
+        ) VALUES (
+            #{id}, #{executionId}, #{workflowId}, #{nodeKey}, #{type}, #{nodeRevision},
+            #{title}, #{status}, #{inputSnapshotJson}, #{taskType}, #{taskId},
+            #{outputType}, #{outputId}, #{errorMessage}, #{sortOrder}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <select id="selectByExecutionId" resultMap="NodeExecutionResult">
+        SELECT *
+        FROM workflow_node_executions
+        WHERE execution_id = #{executionId}
+        ORDER BY sort_order, node_key
+    </select>
+
+    <select id="selectByWorkflowAndNodeKey" resultMap="NodeExecutionResult">
+        SELECT *
+        FROM workflow_node_executions
+        WHERE workflow_id = #{workflowId}
+          AND node_key = #{nodeKey}
+        ORDER BY created_at DESC, id DESC
+    </select>
+
+    <select id="selectById" resultMap="NodeExecutionResult">
+        SELECT *
+        FROM workflow_node_executions
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectForUpdate" resultMap="NodeExecutionResult">
+        SELECT *
+        FROM workflow_node_executions
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <update id="claimQueued">
+        UPDATE workflow_node_executions
+        SET status = 'DISPATCHING'
+        WHERE id = #{id}
+          AND status IN ('QUEUED', 'WAITING')
+          AND task_id IS NULL
+    </update>
+
+    <update id="bindTask">
+        UPDATE workflow_node_executions
+        SET status = 'RUNNING',
+            task_type = #{taskType},
+            task_id = #{taskId},
+            error_message = NULL,
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+          AND status = 'DISPATCHING'
+          AND task_id IS NULL
+    </update>
+
+    <update id="updateState">
+        UPDATE workflow_node_executions
+        SET status = #{node.status},
+            output_type = #{node.outputType},
+            output_id = #{node.outputId},
+            error_message = #{node.errorMessage},
+            updated_at = #{node.updatedAt}
+        WHERE id = #{node.id}
+          AND status = #{expectedStatus}
+    </update>
+
+    <select id="countActiveOverlap" resultType="int">
+        SELECT COUNT(*)
+        FROM workflow_node_executions n
+        JOIN workflow_executions e ON e.id = n.execution_id
+        WHERE n.workflow_id = #{workflowId}
+          AND e.status IN ('QUEUED', 'RUNNING', 'NEEDS_REVIEW')
+          AND n.status IN ('QUEUED', 'DISPATCHING', 'RUNNING', 'WAITING', 'NEEDS_REVIEW')
+          AND n.node_key IN
+        <foreach collection="nodeKeys" item="nodeKey" open="(" separator="," close=")">
+            #{nodeKey}
+        </foreach>
+    </select>
+</mapper>

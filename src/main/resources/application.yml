@@ -17,7 +17,9 @@ spring:
         - classpath:sql/migrations/V2__video_tasks.sql
         - classpath:sql/migrations/V3__render_tasks.sql
         - classpath:sql/migrations/V4__video_task_parameters.sql
+        - classpath:sql/migrations/V5__workflows.sql
         - classpath:sql/migrations/V6__image_tasks.sql
+        - classpath:sql/migrations/V7__workflow_executions.sql
         - classpath:sql/migrations/V8__openai_image_tasks.sql
   servlet:
     multipart:

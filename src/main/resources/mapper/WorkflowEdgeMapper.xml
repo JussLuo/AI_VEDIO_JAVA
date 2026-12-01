@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai168.vedio.mapper.WorkflowEdgeMapper">
+    <resultMap id="WorkflowEdgeResultMap" type="com.ai168.vedio.entity.WorkflowEdge">
+        <id property="id" column="id"/>
+        <result property="workflowId" column="workflow_id"/>
+        <result property="edgeKey" column="edge_key"/>
+        <result property="sourceKey" column="source_key"/>
+        <result property="targetKey" column="target_key"/>
+        <result property="sourceHandle" column="source_handle"/>
+        <result property="targetHandle" column="target_handle"/>
+        <result property="deleted" column="deleted"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="WorkflowEdgeColumns">
+        id, workflow_id, edge_key, source_key, target_key,
+        source_handle, target_handle, deleted, sort_order, created_at, updated_at
+    </sql>
+
+    <select id="selectByWorkflowId" resultMap="WorkflowEdgeResultMap">
+        SELECT
+        <include refid="WorkflowEdgeColumns"/>
+        FROM workflow_edges
+        WHERE workflow_id = #{workflowId} AND deleted = FALSE
+        ORDER BY sort_order, edge_key
+    </select>
+
+    <select id="selectAllByWorkflowId" resultMap="WorkflowEdgeResultMap">
+        SELECT
+        <include refid="WorkflowEdgeColumns"/>
+        FROM workflow_edges
+        WHERE workflow_id = #{workflowId}
+        ORDER BY sort_order, edge_key
+    </select>
+
+    <insert id="insert">
+        INSERT INTO workflow_edges (
+            id, workflow_id, edge_key, source_key, target_key,
+            source_handle, target_handle, deleted, sort_order, created_at, updated_at
+        ) VALUES (
+            #{id}, #{workflowId}, #{edgeKey}, #{sourceKey}, #{targetKey},
+            #{sourceHandle}, #{targetHandle}, #{deleted}, #{sortOrder}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE workflow_edges
+        SET source_key = #{sourceKey},
+            target_key = #{targetKey},
+            source_handle = #{sourceHandle},
+            target_handle = #{targetHandle},
+            deleted = #{deleted},
+            sort_order = #{sortOrder},
+            updated_at = #{updatedAt}
+        WHERE id = #{id} AND workflow_id = #{workflowId}
+    </update>
+
+    <update id="softDeleteByWorkflowId">
+        UPDATE workflow_edges
+        SET deleted = TRUE
+        WHERE workflow_id = #{workflowId} AND deleted = FALSE
+    </update>
+</mapper>

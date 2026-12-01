@@ -1,0 +1,36 @@
+.wf-result-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wf-result-history-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.wf-result-history-entry {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--wf-border, #343e34);
+  border-radius: 8px;
+  background: #151a17;
+  min-width: 0;
+}
+
+.wf-result-history-entry strong {
+  overflow-wrap: anywhere;
+}
+
+.wf-result-history-entry small {
+  color: var(--wf-muted, #8c9b8c);
+  overflow-wrap: anywhere;
+}
+
+.wf-result-selected {
+  color: var(--wf-accent, #b6df7b);
+  font-weight: 600;
+}
