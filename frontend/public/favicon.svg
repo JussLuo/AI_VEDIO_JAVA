@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>镜序</title>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#b6df7b" />
+  <path d="M26 18L46 32L26 46Z" fill="#26321d" />
+</svg>
