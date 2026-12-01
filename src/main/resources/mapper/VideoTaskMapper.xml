@@ -5,6 +5,15 @@
         <id property="id" column="id"/>
         <result property="shotId" column="shot_id"/>
         <result property="assetId" column="asset_id"/>
+        <result property="lastFrameAssetId" column="last_frame_asset_id"/>
+        <result property="referenceAssetId" column="reference_asset_id"/>
+        <result property="model" column="model"/>
+        <result property="prompt" column="prompt"/>
+        <result property="durationSeconds" column="duration_seconds"/>
+        <result property="resolution" column="resolution"/>
+        <result property="aspectRatio" column="aspect_ratio"/>
+        <result property="generateAudio" column="generate_audio"/>
+        <result property="seed" column="seed"/>
         <result property="status" column="status"/>
         <result property="predictionId" column="prediction_id"/>
         <result property="outputPath" column="output_path"/>
@@ -18,6 +27,13 @@
         VALUES (#{id}, #{shotId}, #{assetId}, #{status}, #{predictionId},
                 #{outputPath}, #{errorMessage}, #{createdAt}, #{updatedAt})
     </insert>
+    <insert id="insertParameters">
+        INSERT INTO video_task_parameters
+        (task_id, last_frame_asset_id, reference_asset_id, model, prompt,
+         duration_seconds, resolution, aspect_ratio, generate_audio, seed)
+        VALUES (#{id}, #{lastFrameAssetId}, #{referenceAssetId}, #{model}, #{prompt},
+                #{durationSeconds}, #{resolution}, #{aspectRatio}, #{generateAudio}, #{seed})
+    </insert>
     <update id="update">
         UPDATE video_tasks
         SET status = #{status}, prediction_id = #{predictionId},
@@ -26,15 +42,27 @@
         WHERE id = #{id}
     </update>
     <select id="selectById" resultMap="VideoTaskResultMap">
-        SELECT * FROM video_tasks WHERE id = #{id}
+        SELECT t.*, p.last_frame_asset_id, p.reference_asset_id, p.model,
+               p.prompt, p.duration_seconds, p.resolution, p.aspect_ratio,
+               p.generate_audio, p.seed
+        FROM video_tasks t LEFT JOIN video_task_parameters p ON p.task_id = t.id
+        WHERE t.id = #{id}
     </select>
     <select id="selectByShotId" resultMap="VideoTaskResultMap">
-        SELECT * FROM video_tasks WHERE shot_id = #{shotId}
-        ORDER BY created_at DESC, id DESC
+        SELECT t.*, p.last_frame_asset_id, p.reference_asset_id, p.model,
+               p.prompt, p.duration_seconds, p.resolution, p.aspect_ratio,
+               p.generate_audio, p.seed
+        FROM video_tasks t LEFT JOIN video_task_parameters p ON p.task_id = t.id
+        WHERE t.shot_id = #{shotId}
+        ORDER BY t.created_at DESC, t.id DESC
     </select>
     <select id="selectPending" resultMap="VideoTaskResultMap">
-        SELECT * FROM video_tasks WHERE status IN ('QUEUED', 'PROCESSING')
-        ORDER BY created_at, id LIMIT 20
+        SELECT t.*, p.last_frame_asset_id, p.reference_asset_id, p.model,
+               p.prompt, p.duration_seconds, p.resolution, p.aspect_ratio,
+               p.generate_audio, p.seed
+        FROM video_tasks t LEFT JOIN video_task_parameters p ON p.task_id = t.id
+        WHERE t.status IN ('QUEUED', 'PROCESSING')
+        ORDER BY t.created_at, t.id LIMIT 20
     </select>
     <select id="countActiveByShotId" resultType="int">
         SELECT COUNT(*) FROM video_tasks

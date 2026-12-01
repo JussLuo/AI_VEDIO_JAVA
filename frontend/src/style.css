@@ -293,6 +293,90 @@ a {
 .button.small {
   padding: 8px 12px;
 }
+.head-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.file-button {
+  cursor: pointer;
+}
+.file-button input {
+  display: none;
+}
+.import-preview {
+  background: #fff;
+  border: 1px solid #d7e5cc;
+  border-radius: 10px;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+.import-preview label,
+.video-settings label {
+  display: block;
+  color: #697571;
+  font-size: 11px;
+  font-weight: 700;
+}
+.import-preview input,
+.import-preview textarea,
+.video-settings input,
+.video-settings select {
+  width: 100%;
+  border: 1px solid #e5eae6;
+  border-radius: 7px;
+  background: #fcfdfb;
+  color: #37423b;
+  padding: 9px 10px;
+  margin: 7px 0 12px;
+  font-size: 12px;
+}
+.import-preview textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+.format-hint,
+.cost-hint {
+  color: #879388;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.format-hint a {
+  color: #607c4c;
+  font-weight: 700;
+}
+.video-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+  margin-bottom: 6px;
+}
+.video-settings .check-setting {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  align-self: center;
+}
+.video-settings .check-setting input {
+  width: auto;
+  margin: 0;
+}
+.selected-frames {
+  display: flex;
+  gap: 10px;
+}
+.selected-frames div {
+  display: grid;
+  gap: 3px;
+  color: #879388;
+  font-size: 10px;
+}
+.selected-frames img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 6px;
+}
 .script-layout {
   display: grid;
   grid-template-columns: 230px 1fr;
@@ -724,5 +808,12 @@ select:focus {
   }
   .section-head p {
     font-size: 10px;
+  }
+  .head-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .video-settings {
+    grid-template-columns: 1fr;
   }
 }

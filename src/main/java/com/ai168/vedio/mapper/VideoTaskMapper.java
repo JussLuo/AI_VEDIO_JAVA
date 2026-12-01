@@ -10,6 +10,8 @@ import org.apache.ibatis.annotations.Param;
 public interface VideoTaskMapper {
     void insert(VideoTask task);
 
+    void insertParameters(VideoTask task);
+
     int update(VideoTask task);
 
     Optional<VideoTask> selectById(@Param("id") String id);

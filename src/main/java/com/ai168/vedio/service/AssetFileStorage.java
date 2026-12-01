@@ -3,9 +3,13 @@ package com.ai168.vedio.service;
 import cn.hutool.core.util.IdUtil;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.ByteArrayInputStream;
+import java.io.OutputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -52,6 +56,88 @@ public class AssetFileStorage {
             return Files.readAllBytes(path);
         } catch (IOException exception) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "读取图片失败", exception);
+        }
+    }
+
+    /** 为后台图片处理提供有大小上限的读取，不改变已有素材内容接口。 */
+    public byte[] readBounded(String projectId, String filePath, long maximumSize) {
+        Path path = uploadedPath(projectId, filePath);
+        if (!Files.isRegularFile(path)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "素材文件不存在");
+        }
+        if (maximumSize <= 0 || maximumSize >= Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("图片读取大小上限无效");
+        }
+        try (InputStream input = Files.newInputStream(path)) {
+            byte[] bytes = input.readNBytes((int) maximumSize + 1);
+            if (bytes.length > maximumSize) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "图片超过允许的读取大小");
+            }
+            return bytes;
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "读取托管图片失败");
+        }
+    }
+
+    /** 保存后端已校验的图片字节，始终生成独立文件。 */
+    public StoredFile saveImage(String projectId, byte[] bytes, String mimeType) {
+        try (InputStream input = new ByteArrayInputStream(bytes)) {
+            return saveImageStream(projectId, mimeType, input);
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "保存托管图片失败");
+        }
+    }
+
+    /** 将本次下载的临时图片复制并原子提交到项目目录。 */
+    public StoredFile saveImage(String projectId, Path sourceFile, String mimeType) {
+        try (InputStream input = Files.newInputStream(sourceFile)) {
+            return saveImageStream(projectId, mimeType, input);
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "保存托管图片失败");
+        }
+    }
+
+    private StoredFile saveImageStream(String projectId, String mimeType, InputStream input) {
+        String extension = switch (mimeType) {
+            case "image/png" -> ".png";
+            case "image/jpeg" -> ".jpg";
+            case "image/webp" -> ".webp";
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "托管图片类型无效");
+        };
+        Path relativePath = Paths.get("projects", projectId, IdUtil.fastSimpleUUID() + extension);
+        Path destination = resolve(relativePath);
+        Path temporary = destination.resolveSibling(destination.getFileName() + ".part");
+        try {
+            Files.createDirectories(destination.getParent());
+            long total = 0;
+            try (OutputStream output = Files.newOutputStream(temporary)) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    total += count;
+                    if (total > 20L * 1024 * 1024) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "托管图片超过 20 MiB");
+                    }
+                    output.write(buffer, 0, count);
+                }
+            }
+            if (total == 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "托管图片为空");
+            }
+            try {
+                Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(temporary, destination);
+            }
+            return new StoredFile(relativePath.toString().replace('\\', '/'), mimeType, total);
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "保存托管图片失败");
+        } finally {
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException exception) {
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "清理临时图片失败");
+            }
         }
     }
 

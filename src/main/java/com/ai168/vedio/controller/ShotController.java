@@ -38,6 +38,11 @@ public class ShotController {
         return ResponseEntity.created(URI.create("/api/shots/" + shot.getId())).body(shot);
     }
 
+    @PostMapping("/api/scripts/{scriptId}/shots/batch")
+    public ResponseEntity<List<Shot>> createShots(@PathVariable String scriptId, @RequestBody List<SaveShotRequest> requests) {
+        return ResponseEntity.status(201).body(shotService.createShots(scriptId, requests));
+    }
+
     @GetMapping("/api/scripts/{scriptId}/shots")
     public List<Shot> listScriptShots(@PathVariable String scriptId) {
         return shotService.listScriptShots(scriptId);

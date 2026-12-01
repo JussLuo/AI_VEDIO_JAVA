@@ -8,6 +8,8 @@ import java.util.Optional;
 public interface ShotService {
     Shot createShot(String scriptId, SaveShotRequest request);
 
+    List<Shot> createShots(String scriptId, List<SaveShotRequest> requests);
+
     List<Shot> listScriptShots(String scriptId);
 
     Optional<Shot> findShotById(String id);

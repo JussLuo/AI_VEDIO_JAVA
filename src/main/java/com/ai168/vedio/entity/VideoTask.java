@@ -16,9 +16,27 @@ public class VideoTask {
     private String shotId;
     /** 可选首帧素材标识。 */
     private String assetId;
+    /** 可选尾帧素材标识。 */
+    private String lastFrameAssetId;
+    /** 可选参考图素材标识。 */
+    private String referenceAssetId;
+    /** 本次生成的稳定模型标识，由目录确定提供商与接口。 */
+    private String model;
+    /** 本次生成使用的提示词快照。 */
+    private String prompt;
+    /** 本次生成使用的时长，单位秒。 */
+    private Integer durationSeconds;
+    /** 本次生成使用的分辨率。 */
+    private String resolution;
+    /** 本次生成使用的画幅比例。 */
+    private String aspectRatio;
+    /** 是否生成同步音频。 */
+    private Boolean generateAudio;
+    /** 可选随机种子。 */
+    private Long seed;
     /** 任务状态。 */
     private String status;
-    /** Replicate 任务标识。 */
+    /** 提供商返回的任务标识，始终作为字符串保存。 */
     private String predictionId;
     /** 本地视频路径。 */
     private String outputPath;

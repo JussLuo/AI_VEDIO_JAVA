@@ -8,7 +8,14 @@ import {
   type Shot,
   type ShotInput,
   type VideoTask,
+  type VideoParameters,
 } from "./api";
+import { parseScriptMarkdown, parseShotsMarkdown } from "./markdown";
+import {
+  DEFAULT_VIDEO_MODEL, VIDEO_MODELS, nearestVideoDuration, normalizeVideoConfig, videoModelLabel, videoParameterOptions,
+  videoResolutionLabel, type VideoModelConfiguration,
+} from './video-models';
+import { useVideoModels } from './use-video-models';
 
 const emptyDraft = (): ShotInput => ({
   shotNumber: 1,
@@ -16,6 +23,17 @@ const emptyDraft = (): ShotInput => ({
   videoPrompt: "",
   durationSeconds: 5,
 });
+
+const shotTemplate = `## 镜头 1
+画面描述：雨夜的街道，主角走入画面。
+视频提示词：电影感中景，镜头缓慢推近。
+时长：5秒
+
+## 镜头 2
+画面描述：主角停下脚步，抬头看向远处。
+视频提示词：人物面部特写，柔和侧光。
+时长：5秒
+`;
 
 function statusLabel(status: string) {
   return (
@@ -33,6 +51,7 @@ function statusLabel(status: string) {
 }
 
 export default function App() {
+  const videoCatalog = useVideoModels();
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [scripts, setScripts] = useState<Script[]>([]);
@@ -40,6 +59,8 @@ export default function App() {
   const [script, setScript] = useState<Script | null>(null);
   const [shots, setShots] = useState<Shot[]>([]);
   const [drafts, setDrafts] = useState<ShotInput[]>([]);
+  const [scriptImport, setScriptImport] = useState<{ title: string; content: string } | null>(null);
+  const [importedShots, setImportedShots] = useState(false);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [videoTasks, setVideoTasks] = useState<Record<string, VideoTask[]>>({});
   const [selectedVideos, setSelectedVideos] = useState<Record<string, string>>(
@@ -109,10 +130,12 @@ export default function App() {
     setScripts([]);
     setScriptId("");
     setScript(null);
+    setScriptImport(null);
     refreshScripts().catch(() => setError("加载剧本失败"));
   }, [refreshScripts]);
   useEffect(() => {
     setDrafts([]);
+    setImportedShots(false);
     setShots([]);
     setVideoTasks({});
     setSelectedVideos({});
@@ -149,6 +172,26 @@ export default function App() {
       setScriptId(created.id);
     });
 
+  const previewScriptFile = (file?: File) =>
+    run(async () => {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.md') || file.size > 1024 * 1024) {
+        throw new Error('请选择不超过 1 MiB 的 .md 剧本文件');
+      }
+      setScriptImport(parseScriptMarkdown(file.name, await file.text()));
+    });
+
+  const importScript = () =>
+    run(async () => {
+      if (!projectId || !scriptImport) return;
+      const created = await api.createScript(projectId, scriptImport.title, scriptImport.content);
+      setScriptImport(null);
+      await refreshScripts();
+      setScript(created);
+      setScriptId(created.id);
+      setMessage('剧本已导入');
+    });
+
   const saveScript = () =>
     run(async () => {
       if (!script) return;
@@ -163,9 +206,40 @@ export default function App() {
       if (!scriptId) return;
       const result = await api.generateDrafts(scriptId);
       setDrafts(result);
+      setImportedShots(false);
       setMessage(
         `已生成 ${result.length} 条可编辑分镜草稿，请检查后逐条保存。`,
       );
+    });
+
+  const previewShotFile = (file?: File) =>
+    run(async () => {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.md') || file.size > 1024 * 1024) {
+        throw new Error('请选择不超过 1 MiB 的 .md 分镜文件');
+      }
+      setDrafts(parseShotsMarkdown(await file.text()));
+      setImportedShots(true);
+      setMessage('分镜已解析，请预览并确认');
+    });
+
+  const importShots = () =>
+    run(async () => {
+      if (!scriptId || !drafts.length) return;
+      const numbers = drafts.map((shot) => shot.shotNumber);
+      if (new Set(numbers).size !== numbers.length
+        || numbers.some((number) => shots.some((shot) => shot.shotNumber === number))) {
+        throw new Error('镜头序号重复或与已有分镜冲突，请在预览中修改');
+      }
+      if (drafts.some((shot) => !shot.visualDescription.trim() || !shot.videoPrompt.trim()
+        || shot.durationSeconds < 1 || shot.durationSeconds > 60)) {
+        throw new Error('请填写画面描述、提示词和 1 到 60 秒的时长');
+      }
+      await api.createShots(scriptId, drafts);
+      setDrafts([]);
+      setImportedShots(false);
+      await refreshWorkspace();
+      setMessage('分镜已批量导入');
     });
 
   const saveDraft = (draft: ShotInput, index: number) =>
@@ -198,11 +272,14 @@ export default function App() {
       setMessage("参考图已上传");
     });
 
-  const createVideo = (shotId: string, assetId?: string) =>
+  const createVideo = (shotId: string, parameters: VideoParameters) =>
     run(async () => {
-      if (!window.confirm("视频生成可能产生费用。确认提交该镜头至 Replicate？"))
+      const definition = videoParameterOptions(parameters.model);
+      if (!window.confirm(
+        `将调用 ${definition.label}（${videoResolutionLabel(parameters.resolution)}、${parameters.durationSeconds} 秒）。${definition.provider === 'runninghub' ? 'RunningHub' : 'Replicate'} 按用量计费，确认提交？`,
+      ))
         return;
-      await api.createVideoTask(shotId, assetId);
+      await api.createVideoTask(shotId, parameters);
       await refreshWorkspace();
       setMessage("视频任务已加入队列");
     });
@@ -312,14 +389,35 @@ export default function App() {
                     <h2>剧本</h2>
                     <p>选择一个剧本，或从空白开始。</p>
                   </div>
-                  <button
-                    className="button secondary"
-                    onClick={createScript}
-                    disabled={busy}
-                  >
-                    ＋ 新建剧本
-                  </button>
+                  <div className="head-actions">
+                    <label className="button secondary file-button">
+                      导入 .md
+                      <input type="file" accept=".md,text/markdown" disabled={busy}
+                        onChange={(event) => {
+                          previewScriptFile(event.target.files?.[0]);
+                          event.target.value = '';
+                        }} />
+                    </label>
+                    <button className="button secondary" onClick={createScript} disabled={busy}>
+                      ＋ 新建剧本
+                    </button>
+                  </div>
                 </div>
+                {scriptImport && (
+                  <div className="import-preview">
+                    <div className="subhead">剧本导入预览</div>
+                    <label>标题<input value={scriptImport.title}
+                      onChange={(event) => setScriptImport({ ...scriptImport, title: event.target.value })} /></label>
+                    <label>正文<textarea rows={7} value={scriptImport.content}
+                      onChange={(event) => setScriptImport({ ...scriptImport, content: event.target.value })} /></label>
+                    <div className="actions">
+                      <button className="button primary"
+                        disabled={busy || !scriptImport.title.trim() || !scriptImport.content.trim()}
+                        onClick={importScript}>确认创建剧本</button>
+                      <button className="button ghost" onClick={() => setScriptImport(null)}>取消</button>
+                    </div>
+                  </div>
+                )}
                 <div className="script-layout">
                   <div className="script-list">
                     {scripts.map((item) => (
@@ -409,27 +507,45 @@ export default function App() {
                         <h2>分镜</h2>
                         <p>先审阅 AI 草稿，再保存为正式分镜。</p>
                       </div>
-                      <button
-                        className="button secondary"
-                        onClick={() =>
-                          setDrafts((current) => [
+                      <div className="head-actions">
+                        <label className="button secondary file-button">
+                          导入 .md
+                          <input type="file" accept=".md,text/markdown" disabled={busy}
+                            onChange={(event) => {
+                              previewShotFile(event.target.files?.[0]);
+                              event.target.value = '';
+                            }} />
+                        </label>
+                        <button className="button secondary"
+                          onClick={() => setDrafts((current) => [
                             ...current,
-                            {
-                              ...emptyDraft(),
-                              shotNumber: shots.length + current.length + 1,
-                            },
-                          ])
-                        }
-                        disabled={busy}
-                      >
-                        ＋ 手动添加
-                      </button>
+                            { ...emptyDraft(), shotNumber: shots.length + current.length + 1 },
+                          ])} disabled={busy}>
+                          ＋ 手动添加
+                        </button>
+                      </div>
                     </div>
+                    <p className="format-hint">
+                      导入格式：## 镜头 1 · 画面描述：… · 视频提示词：… · 时长：5秒
+                      {' · '}
+                      <a href={`data:text/markdown;charset=utf-8,${encodeURIComponent(shotTemplate)}`}
+                        download="分镜导入模板.md">下载模板</a>
+                    </p>
                     {drafts.length > 0 && (
                       <div className="draft-area">
                         <div className="subhead">
-                          待确认草稿 <span>{drafts.length}</span>
+                          {importedShots ? '导入预览' : '待确认草稿'} <span>{drafts.length}</span>
                         </div>
+                        {importedShots && (
+                          <div className="actions">
+                            <button className="button primary" disabled={busy}
+                              onClick={importShots}>确认批量保存</button>
+                            <button className="button ghost" onClick={() => {
+                              setDrafts([]);
+                              setImportedShots(false);
+                            }}>取消导入</button>
+                          </div>
+                        )}
                         {drafts.map((draft, index) => (
                           <ShotEditor
                             key={`draft-${index}`}
@@ -441,7 +557,7 @@ export default function App() {
                                 ),
                               )
                             }
-                            onSave={() => saveDraft(draft, index)}
+                            onSave={importedShots ? undefined : () => saveDraft(draft, index)}
                             busy={busy}
                             label="保存分镜"
                           />
@@ -453,6 +569,9 @@ export default function App() {
                         <ShotCard
                           key={shot.id}
                           shot={shot}
+                          videoModels={videoCatalog.models}
+                          videoModelsError={videoCatalog.error}
+                          videoModelsLoading={videoCatalog.loading}
                           assets={assets.filter(
                             (asset) => asset.shotId === shot.id,
                           )}
@@ -473,8 +592,8 @@ export default function App() {
                           }
                           onSave={() => saveShot(shot)}
                           onUpload={(file) => uploadImage(shot.id, file)}
-                          onGenerate={(assetId) =>
-                            createVideo(shot.id, assetId)
+                          onGenerate={(parameters) =>
+                            createVideo(shot.id, parameters)
                           }
                           busy={busy}
                         />
@@ -561,7 +680,7 @@ function ShotEditor({
 }: {
   value: ShotInput;
   onChange: (value: ShotInput) => void;
-  onSave: () => void;
+  onSave?: () => void;
   busy: boolean;
   label: string;
 }) {
@@ -617,21 +736,24 @@ function ShotEditor({
           }
         />
       </label>
-      <button
-        className="button secondary"
-        onClick={onSave}
-        disabled={
-          busy || !value.visualDescription.trim() || !value.videoPrompt.trim()
-        }
-      >
-        {label}
-      </button>
+      {onSave && (
+        <button
+          className="button secondary"
+          onClick={onSave}
+          disabled={busy || !value.visualDescription.trim() || !value.videoPrompt.trim()}
+        >
+          {label}
+        </button>
+      )}
     </div>
   );
 }
 
 function ShotCard({
   shot,
+  videoModels,
+  videoModelsError,
+  videoModelsLoading,
   assets,
   tasks,
   selectedVideo,
@@ -643,6 +765,9 @@ function ShotCard({
   busy,
 }: {
   shot: Shot;
+  videoModels: VideoModelConfiguration[] | null;
+  videoModelsError: string | null;
+  videoModelsLoading: boolean;
   assets: Asset[];
   tasks: VideoTask[];
   selectedVideo?: string;
@@ -650,10 +775,28 @@ function ShotCard({
   onChange: (shot: Shot) => void;
   onSave: () => void;
   onUpload: (file?: File) => void;
-  onGenerate: (assetId?: string) => void;
+  onGenerate: (parameters: VideoParameters) => void;
   busy: boolean;
 }) {
-  const [assetId, setAssetId] = useState("");
+  const [imageMode, setImageMode] = useState<'frames' | 'reference'>('frames');
+  const defaultVideoOptions = videoParameterOptions(DEFAULT_VIDEO_MODEL);
+  const [parameters, setParameters] = useState<VideoParameters>(() => ({
+    model: DEFAULT_VIDEO_MODEL,
+    prompt: shot.videoPrompt,
+    durationSeconds: nearestVideoDuration(DEFAULT_VIDEO_MODEL, shot.durationSeconds),
+    resolution: defaultVideoOptions.defaultResolution,
+    aspectRatio: defaultVideoOptions.defaultAspectRatio,
+    generateAudio: defaultVideoOptions.supportsAudioControl,
+    seed: null,
+    assetId: null,
+    lastFrameAssetId: null,
+    referenceAssetId: null,
+  }));
+  const options = videoParameterOptions(parameters.model);
+  const metadata = videoModels?.find(item => item.model === parameters.model);
+  const validDuration = Number.isSafeInteger(parameters.durationSeconds)
+    && parameters.durationSeconds >= 1 && parameters.durationSeconds <= options.maxDuration
+    && (!options.durations.length || options.durations.includes(parameters.durationSeconds));
   const successful = tasks.filter((task) => task.status === "SUCCEEDED");
   return (
     <article className="shot-card">
@@ -685,30 +828,144 @@ function ShotCard({
           />
         </label>
       </div>
-      {assets.length > 0 && (
-        <div className="asset-picker">
-          <select
-            value={assetId}
-            onChange={(event) => setAssetId(event.target.value)}
-          >
-            <option value="">不使用参考图</option>
-            {assets.map((asset) => (
-              <option key={asset.id} value={asset.id}>
-                {asset.name}
-              </option>
-            ))}
-          </select>
-          {assetId && (
-            <img src={`/api/assets/${assetId}/content`} alt="所选参考图" />
-          )}
-        </div>
-      )}
       <div className="task-area">
         <div className="subhead">视频生成</div>
+        <div className="video-settings">
+          <label>模型
+            <select value={parameters.model} onChange={(event) => {
+              const model = event.target.value as VideoParameters['model'];
+              const nextOptions = videoParameterOptions(model);
+              setParameters(current => {
+                const lastFrameAssetId = nextOptions.supportsLastFrame ? current.lastFrameAssetId : null;
+                return {
+                  ...current,
+                  ...normalizeVideoConfig({ ...current, model }, !!lastFrameAssetId),
+                  model, lastFrameAssetId, seed: nextOptions.supportsSeed ? current.seed : null,
+                } as VideoParameters;
+              });
+            }}>
+              {VIDEO_MODELS.map(model => <option key={model} value={model}>{videoModelLabel(model)}</option>)}
+            </select>
+          </label>
+          <label>本次生成时长（秒）
+            {options.durations.length ? <select value={parameters.durationSeconds}
+              onChange={event => setParameters({ ...parameters, durationSeconds: Number(event.target.value) })}>
+              {options.durations.map(duration => <option key={duration} value={duration}>{duration} 秒</option>)}
+            </select> : <input type="number" min="1" max={options.maxDuration}
+              value={parameters.durationSeconds} onChange={(event) => setParameters({
+                ...parameters, durationSeconds: Number(event.target.value),
+              })} />}
+          </label>
+          <label>分辨率
+            <select value={parameters.resolution} onChange={(event) => setParameters({
+              ...parameters, resolution: event.target.value,
+            })}>
+              {options.resolutions.map(resolution => <option key={resolution} value={resolution}>
+                {videoResolutionLabel(resolution)}
+              </option>)}
+            </select>
+          </label>
+          <label>画幅比例
+            <select value={parameters.aspectRatio} onChange={(event) => setParameters({
+              ...parameters, aspectRatio: event.target.value,
+            })} disabled={options.provider === 'runninghub'
+              || parameters.model === 'seedance-2.5' && !!parameters.lastFrameAssetId}>
+              {options.aspectRatios.map((ratio) => (
+                <option key={ratio} value={ratio}>
+                  {ratio === 'adaptive' ? options.provider === 'runninghub' ? '由首图或输出尺寸决定' : '跟随首帧' : ratio}
+                </option>
+              ))}
+            </select>
+          </label>
+          {options.supportsSeed && <label>随机种子（可选）
+            <input type="number" min="0" max="2147483647" value={parameters.seed ?? ''}
+              onChange={(event) => setParameters({ ...parameters,
+                seed: event.target.value ? Number(event.target.value) : null,
+              })} />
+          </label>}
+          {options.supportsAudioControl && <label className="check-setting">
+            <input type="checkbox" checked={parameters.generateAudio}
+              onChange={(event) => setParameters({ ...parameters, generateAudio: event.target.checked })} />
+            生成同步音频
+          </label>}
+          <label>图片使用方式
+            <select value={imageMode} onChange={(event) => {
+              const mode = event.target.value as 'frames' | 'reference';
+              setImageMode(mode);
+              setParameters((current) => ({ ...current, assetId: null,
+                lastFrameAssetId: null, referenceAssetId: null }));
+            }}>
+              <option value="frames">首帧 / 尾帧</option>
+              <option value="reference">参考图</option>
+            </select>
+          </label>
+          {imageMode === 'frames' ? (
+            <>
+              <label>首帧图片
+                <select value={parameters.assetId ?? ''} onChange={(event) => setParameters({
+                  ...parameters, assetId: event.target.value || null,
+                  lastFrameAssetId: event.target.value ? parameters.lastFrameAssetId : null,
+                })}>
+                  <option value="">不使用</option>
+                  {assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                </select>
+              </label>
+              <label>尾帧图片
+                <select value={parameters.lastFrameAssetId ?? ''} disabled={!parameters.assetId || !options.supportsLastFrame}
+                  onChange={(event) => setParameters({ ...parameters,
+                    lastFrameAssetId: event.target.value || null,
+                    aspectRatio: event.target.value && parameters.model === 'seedance-2.5'
+                      ? 'adaptive' : parameters.aspectRatio,
+                  })}>
+                  <option value="">不使用</option>
+                  {assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                </select>
+              </label>
+            </>
+          ) : (
+            <label>参考图
+              <select value={parameters.referenceAssetId ?? ''} onChange={(event) => setParameters({
+                ...parameters, referenceAssetId: event.target.value || null,
+              })}>
+                <option value="">不使用</option>
+                {assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        {(parameters.assetId || parameters.lastFrameAssetId || parameters.referenceAssetId) && (
+          <div className="selected-frames">
+            {([
+              ['首帧', parameters.assetId],
+              ['尾帧', parameters.lastFrameAssetId],
+              ['参考图', parameters.referenceAssetId],
+            ] as const).filter((item) => item[1]).map(([label, id]) => (
+              <div key={label}>
+                <img src={`/api/assets/${id}/content`} alt={label} />
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="cost-hint">
+          {videoModelsLoading ? '正在读取模型配置…' : metadata
+            ? metadata.configured ? `${options.provider === 'runninghub' ? 'RunningHub' : 'Replicate'}配置已填写`
+              : metadata.configurationMessage : videoModelsError ?? '模型配置状态尚未读取'}
+        </p>
+        {options.outputHint && <p className="cost-hint">{options.outputHint}</p>}
+        {!options.supportsAudioControl && <p className="cost-hint">接口未提供音频开关；视频原声以接口结果为准。</p>}
+        {parameters.durationSeconds !== shot.durationSeconds && <p className="cost-hint">
+          分镜设计 {shot.durationSeconds} 秒，本次生成 {parameters.durationSeconds} 秒，请核对节奏。
+        </p>}
+        <p className="cost-hint">提交前会再次确认；{options.provider === 'runninghub' ? 'RunningHub' : 'Replicate'}按所选模型与参数计费。</p>
         <button
           className="button primary small"
-          onClick={() => onGenerate(assetId || undefined)}
-          disabled={busy}
+          onClick={() => onGenerate({ ...parameters, prompt: shot.videoPrompt.trim() })}
+          disabled={busy || !validDuration || !shot.videoPrompt.trim()
+            || shot.videoPrompt.trim().length < options.minPromptLength
+            || shot.videoPrompt.trim().length > options.maxPromptLength
+            || options.requiresImage && !parameters.assetId && !parameters.referenceAssetId
+            || options.provider === 'runninghub' && metadata?.configured === false}
         >
           生成此镜头 ↗
         </button>
@@ -717,7 +974,7 @@ function ShotCard({
             <span className={`status ${task.status.toLowerCase()}`}>
               {statusLabel(task.status)}
             </span>
-            <small>{task.errorMessage || task.id.slice(0, 8)}</small>
+            <small>{task.errorMessage || `${videoModelLabel(task.model || 'seedance-2.0')} · ${task.id.slice(0, 8)}`}</small>
             {task.status === "SUCCEEDED" && (
               <a
                 href={`/api/video-tasks/${task.id}/content`}

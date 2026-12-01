@@ -1,12 +1,13 @@
 package com.ai168.vedio.service.impl;
 
-import com.ai168.vedio.entity.Shot;
+import com.ai168.vedio.entity.VideoTask;
 import com.ai168.vedio.service.ReplicateVideoClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -21,16 +22,13 @@ import org.springframework.web.server.ResponseStatusException;
 @Component
 public class ReplicateVideoClientImpl implements ReplicateVideoClient {
     private final String baseUrl;
-    private final String model;
     private final String apiToken;
     private final RestClient restClient;
 
     public ReplicateVideoClientImpl(
             @Value("${vedio.video-model.base-url:https://api.replicate.com/v1}") String baseUrl,
-            @Value("${vedio.video-model.model:bytedance/seedance-2.0}") String model,
             @Value("${vedio.video-model.api-token:}") String apiToken) {
         this.baseUrl = baseUrl.replaceAll("/+$", "");
-        this.model = model;
         this.apiToken = apiToken;
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
@@ -41,18 +39,28 @@ public class ReplicateVideoClientImpl implements ReplicateVideoClient {
     }
 
     @Override
-    public String submit(Shot shot, byte[] image, String mimeType) {
+    public String submit(VideoTask task, Map<String, ImageData> images) {
         requireConfiguration();
         Map<String, Object> input = new HashMap<>();
-        input.put("prompt", shot.getVideoPrompt());
-        input.put("duration", shot.getDurationSeconds());
-        input.put("resolution", "480p");
-        if (image != null) {
-            input.put("image", "data:" + mimeType + ";base64," + Base64.getEncoder().encodeToString(image));
+        input.put("prompt", task.getPrompt());
+        input.put("duration", task.getDurationSeconds());
+        input.put("resolution", task.getResolution());
+        input.put("aspect_ratio", task.getAspectRatio());
+        input.put("generate_audio", task.getGenerateAudio());
+        if ("seedance-2.5".equals(task.getModel())) {
+            input.put("output_format", "mp4");
+        }
+        if (task.getSeed() != null) {
+            input.put("seed", task.getSeed());
+        }
+        for (Map.Entry<String, ImageData> entry : images.entrySet()) {
+            String dataUri = "data:" + entry.getValue().mimeType() + ";base64,"
+                    + Base64.getEncoder().encodeToString(entry.getValue().bytes());
+            input.put(entry.getKey(), "reference_images".equals(entry.getKey()) ? List.of(dataUri) : dataUri);
         }
         try {
             JsonNode response = restClient.post()
-                    .uri(baseUrl + "/models/" + model + "/predictions")
+                    .uri(baseUrl + "/models/bytedance/" + task.getModel() + "/predictions")
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiToken)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("input", input))
@@ -92,7 +100,7 @@ public class ReplicateVideoClientImpl implements ReplicateVideoClient {
     }
 
     private void requireConfiguration() {
-        if (baseUrl.isBlank() || model.isBlank() || apiToken.isBlank()) {
+        if (baseUrl.isBlank() || apiToken.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Replicate 未配置");
         }
     }

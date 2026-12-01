@@ -7,11 +7,14 @@ import com.ai168.vedio.mapper.ScriptMapper;
 import com.ai168.vedio.mapper.ShotMapper;
 import com.ai168.vedio.service.ShotService;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -44,6 +47,30 @@ public class ShotServiceImpl implements ShotService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "镜头序号已存在", exception);
         }
         return shot;
+    }
+
+    @Override
+    @Transactional
+    public List<Shot> createShots(String scriptId, List<SaveShotRequest> requests) {
+        requireScript(scriptId);
+        if (requests == null || requests.isEmpty() || requests.size() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "一次须导入 1 到 100 个分镜");
+        }
+        Set<Integer> numbers = new HashSet<>();
+        for (SaveShotRequest request : requests) {
+            if (request == null || request.shotNumber() == null
+                    || request.shotNumber() < 1 || request.durationSeconds() == null
+                    || request.durationSeconds() < 1 || request.durationSeconds() > 60
+                    || request.visualDescription() == null || request.visualDescription().isBlank()
+                    || request.videoPrompt() == null || request.videoPrompt().isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分镜字段无效");
+            }
+            if (!numbers.add(request.shotNumber())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "导入内容中镜头序号重复");
+            }
+            ensureNumberAvailable(scriptId, request.shotNumber(), null);
+        }
+        return requests.stream().map(request -> createShot(scriptId, request)).toList();
     }
 
     @Override

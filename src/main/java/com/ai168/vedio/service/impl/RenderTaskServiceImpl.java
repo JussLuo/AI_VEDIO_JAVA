@@ -19,11 +19,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -59,9 +61,9 @@ public class RenderTaskServiceImpl implements RenderTaskService {
         requireScript(scriptId);
         List<Shot> shots = shotMapper.selectByScriptId(scriptId);
         if (request == null || request.videoTaskIds() == null
-                || shots.isEmpty() || shots.size() > 30
+                || shots.isEmpty() || shots.size() > 100
                 || request.videoTaskIds().size() != shots.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "须为每个分镜选择一个已完成片段");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "须为 1 到 100 个分镜各选择一个已完成片段");
         }
         for (int index = 0; index < shots.size(); index++) {
             String videoTaskId = request.videoTaskIds().get(index);
@@ -73,9 +75,41 @@ public class RenderTaskServiceImpl implements RenderTaskService {
             }
             videoStorage.pathFor(videoTask.getOutputPath());
         }
+        return queueRender(scriptId, request.videoTaskIds());
+    }
+
+    @Override
+    @Transactional
+    public RenderTask createWorkflowRender(String scriptId, List<String> selectedShotIds, CreateRenderRequest request) {
+        requireScript(scriptId);
+        if (selectedShotIds == null || selectedShotIds.isEmpty() || selectedShotIds.size() > 100
+                || new HashSet<>(selectedShotIds).size() != selectedShotIds.size()
+                || request == null || request.videoTaskIds() == null
+                || request.videoTaskIds().size() != selectedShotIds.size()
+                || new HashSet<>(request.videoTaskIds()).size() != request.videoTaskIds().size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "工作流须为 1 到 100 个不同分镜各选择一个成功片段");
+        }
+        List<Shot> selected = shotMapper.selectByScriptId(scriptId).stream()
+                .filter(shot -> selectedShotIds.contains(shot.getId()))
+                .toList();
+        if (selected.size() != selectedShotIds.size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "所选分镜不属于工作流关联剧本");
+        }
+        for (int index = 0; index < selected.size(); index++) {
+            VideoTask video = videoTaskMapper.selectById(request.videoTaskIds().get(index))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "所选视频任务不存在"));
+            if (!selected.get(index).getId().equals(video.getShotId()) || !"SUCCEEDED".equals(video.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "所选视频未成功、分镜重复或分镜编号顺序不匹配");
+            }
+            videoStorage.pathFor(video.getOutputPath());
+        }
+        return queueRender(scriptId, request.videoTaskIds());
+    }
+
+    private RenderTask queueRender(String scriptId, List<String> videoTaskIds) {
         Instant now = Instant.now();
         RenderTask task = new RenderTask(
-                IdUtil.fastSimpleUUID(), scriptId, "QUEUED", encode(request.videoTaskIds()),
+                IdUtil.fastSimpleUUID(), scriptId, "QUEUED", encode(videoTaskIds),
                 null, null, now, now);
         renderTaskMapper.insert(task);
         return task;

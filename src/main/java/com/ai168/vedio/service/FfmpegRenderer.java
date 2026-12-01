@@ -22,8 +22,8 @@ public class FfmpegRenderer {
     }
 
     public void render(List<Path> clips, Path output) throws IOException, InterruptedException {
-        if (clips.isEmpty() || clips.size() > 30) {
-            throw new IOException("合成片段数量无效");
+        if (clips.isEmpty() || clips.size() > 100) {
+            throw new IOException("合成片段数量须为 1 到 100 个");
         }
         Files.createDirectories(output.getParent());
         Path workDirectory = Files.createTempDirectory(output.getParent(), "render-");

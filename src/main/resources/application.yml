@@ -16,6 +16,7 @@ spring:
         - classpath:sql/schema.sql
         - classpath:sql/migrations/V2__video_tasks.sql
         - classpath:sql/migrations/V3__render_tasks.sql
+        - classpath:sql/migrations/V4__video_task_parameters.sql
   servlet:
     multipart:
       max-file-size: 10MB
@@ -25,3 +26,7 @@ mybatis:
 vedio:
   upload-dir: ${UPLOAD_DIR:./data/uploads}
   ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
+  video-model:
+    runninghub:
+      base-url: https://www.runninghub.cn
+      api-key: ${RUNNINGHUB_API_KEY:}
