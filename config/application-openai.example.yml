@@ -1,0 +1,7 @@
+# 将需要的字段合并到Git忽略的config/application-local.yml。
+# OpenAI 图片请求经本机 HTTP 代理访问；留空时按原连接方式访问。
+vedio:
+  image-model:
+    openai:
+      proxy-url: ${BANOPENAI_PROXY_URL:}
+# 本机已验证的配置示例：proxy-url: http://127.0.0.1:7890

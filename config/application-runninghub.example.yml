@@ -1,0 +1,7 @@
+# 将runninghub子节点合入本机config/application-local.yml的vedio.video-model下。
+# 保留已有数据库、图片和Replicate设置。密钥值只填写在未提交的本机配置中。
+vedio:
+  video-model:
+    runninghub:
+      base-url: https://www.runninghub.cn
+      api-key: ${RUNNINGHUB_API_KEY:}
