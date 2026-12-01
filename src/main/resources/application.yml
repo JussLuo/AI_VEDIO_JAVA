@@ -21,6 +21,10 @@ spring:
         - classpath:sql/migrations/V6__image_tasks.sql
         - classpath:sql/migrations/V7__workflow_executions.sql
         - classpath:sql/migrations/V8__openai_image_tasks.sql
+        - classpath:sql/migrations/V9__sound_tasks.sql
+        - classpath:sql/migrations/V10__sound_task_attempts.sql
+        - classpath:sql/migrations/V11__sound_submission_queue.sql
+        - classpath:sql/migrations/V12__sound_retry_requests.sql
   servlet:
     multipart:
       max-file-size: 10MB

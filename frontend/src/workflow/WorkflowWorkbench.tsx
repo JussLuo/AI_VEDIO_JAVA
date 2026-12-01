@@ -16,6 +16,7 @@ import { useWorkflow } from './useWorkflow'
 import WorkflowCanvas, { NODE_DRAG_MIME } from './WorkflowCanvas'
 import WorkflowInspector from './WorkflowInspector'
 import WorkflowRunPanel from './WorkflowRunPanel'
+import WorkflowSoundPanel from './WorkflowSoundPanel'
 import { NODE_VISUALS } from './WorkflowNodeCard'
 import { useVideoModels } from '../use-video-models'
 import { isWorkflowUndoEvent } from './history'
@@ -282,6 +283,7 @@ export default function WorkflowWorkbench() {
   const [creation, setCreation] = useState<Creation | null>(null)
   const [pendingNavigation, setPendingNavigation] = useState<Navigation | null>(null)
   const [historyCollapsed, setHistoryCollapsed] = useState(true)
+  const [soundOpen, setSoundOpen] = useState(false)
   const [connectionError, setConnectionError] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
   const canvasArea = useRef<HTMLDivElement>(null)
@@ -697,6 +699,7 @@ export default function WorkflowWorkbench() {
             ) : <h1>节点工作流</h1>}
           </div>
           <div className="wf-toolbar-actions">
+            <button className="wf-button" disabled={!graph || busy} onClick={() => setSoundOpen(true)}>声音制作</button>
             {graph && (
               <span className={`wf-save-state${draft.dirty ? ' wf-unsaved' : ''}`}>
                 <i />
@@ -824,6 +827,14 @@ export default function WorkflowWorkbench() {
           onToggle={() => setHistoryCollapsed((value) => !value)}
         />
       </main>
+      {soundOpen && graph && <WorkflowSoundPanel
+        key={`${graph.id}:${graph.revision}:${draft.dirty}`}
+        workflowId={graph.id}
+        projectId={graph.projectId}
+        workflowRevision={graph.revision}
+        graphDirty={draft.dirty}
+        onClose={() => setSoundOpen(false)}
+      />}
       <WorkflowInspector
         graph={graph ?? EMPTY_GRAPH}
         selectedNodeId={snapshot.selectedNodeKeys.at(-1) ?? null}

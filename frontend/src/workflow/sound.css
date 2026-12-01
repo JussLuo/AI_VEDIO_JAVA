@@ -1,0 +1,104 @@
+.wf-sound-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: #17212d80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.wf-sound-panel {
+  background: var(--wf-panel, #fff);
+  color: #243247;
+  width: min(1040px, 100%);
+  max-height: 92vh;
+  overflow: auto;
+  padding: 28px;
+  border-radius: 16px;
+  box-shadow: 0 20px 70px #17212d40;
+}
+.wf-sound-panel header, .wf-sound-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  justify-content: flex-start;
+  margin-bottom: 12px;
+}
+.wf-sound-panel header {
+  justify-content: space-between;
+}
+.wf-sound-panel h2, .wf-sound-panel h3 {
+  margin: 8px 0 14px;
+}
+.wf-sound-panel fieldset, .wf-sound-execution, .wf-sound-preview {
+  border: 1px solid #dce2eb;
+  padding: 16px;
+  margin: 16px 0;
+  border-radius: 10px;
+}
+.wf-sound-panel label {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.wf-sound-panel input, .wf-sound-panel select, .wf-sound-panel textarea {
+  font: inherit;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 8px;
+  background: #fff;
+  color: inherit;
+  min-width: 0;
+}
+.wf-sound-panel input[type=number] {
+  width: 105px;
+}
+.wf-sound-panel input[type=checkbox] {
+  width: auto;
+}
+.wf-sound-panel textarea {
+  width: 100%;
+  min-height: 65px;
+  box-sizing: border-box;
+}
+.wf-sound-line {
+  background: #f5f7fb;
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+}
+.wf-sound-issues, .wf-sound-error {
+  background: #fff1df;
+  padding: 14px;
+  border-radius: 8px;
+}
+.wf-sound-task {
+  padding: 12px 0;
+  border-top: 1px solid #e4e8ef;
+  display: grid;
+  gap: 8px;
+}
+.wf-sound-panel audio {
+  max-width: 100%;
+}
+.wf-sound-panel video {
+  width: min(480px, 100%);
+  display: block;
+  margin: 10px 0;
+}
+.wf-sound-panel progress {
+  width: min(360px, 80%);
+}
+.wf-sound-error {
+  white-space: pre-wrap;
+}
+@media (max-width: 650px) {
+  .wf-sound-overlay {
+    padding: 8px;
+  }
+  .wf-sound-panel {
+    padding: 14px;
+    max-height: 96vh;
+  }
+}

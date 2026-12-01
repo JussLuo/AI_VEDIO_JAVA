@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai168.vedio.mapper.SoundRetryMapper">
+    <select id="executionForUpdate" resultMap="com.ai168.vedio.mapper.SoundMapper.SoundExecution">
+        SELECT *
+        FROM sound_executions
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="exists" resultType="boolean">
+        SELECT COUNT(*) &gt; 0
+        FROM sound_retry_requests
+        WHERE execution_id = #{executionId} AND request_id = #{requestId}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO sound_retry_requests (
+            execution_id, request_id, task_ids_json, created_at
+        ) VALUES (
+            #{executionId}, #{requestId}, #{taskIdsJson}, #{createdAt}
+        )
+    </insert>
+</mapper>

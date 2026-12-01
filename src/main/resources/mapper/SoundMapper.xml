@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ai168.vedio.mapper.SoundMapper">
+    <resultMap id="ProjectVoices" type="com.ai168.vedio.entity.ProjectVoices">
+        <id property="projectId" column="project_id"/>
+        <result property="voicesJson" column="voices_json"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <insert id="insertVoices">
+        INSERT INTO project_voices (
+            project_id, voices_json, updated_at
+        ) VALUES (
+            #{projectId}, #{voicesJson}, #{updatedAt}
+        )
+    </insert>
+
+    <resultMap id="WorkflowSoundPlan" type="com.ai168.vedio.entity.WorkflowSoundPlan">
+        <id property="workflowId" column="workflow_id"/>
+        <result property="revision" column="revision"/>
+        <result property="planJson" column="plan_json"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <insert id="insertPlan">
+        INSERT INTO workflow_sound_plans (
+            workflow_id, revision, plan_json, updated_at
+        ) VALUES (
+            #{workflowId}, #{revision}, #{planJson}, #{updatedAt}
+        )
+    </insert>
+
+    <resultMap id="SoundExecution" type="com.ai168.vedio.entity.SoundExecution">
+        <id property="id" column="id"/>
+        <result property="workflowId" column="workflow_id"/>
+        <result property="projectId" column="project_id"/>
+        <result property="requestId" column="request_id"/>
+        <result property="requestJson" column="request_json"/>
+        <result property="planJson" column="plan_json"/>
+        <result property="status" column="status"/>
+        <result property="outputPath" column="output_path"/>
+        <result property="errorMessage" column="error_message"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <insert id="insertExecution">
+        INSERT INTO sound_executions (
+            id, workflow_id, project_id, request_id,
+            request_json, plan_json, status, output_path,
+            error_message, created_at, updated_at
+        ) VALUES (
+            #{id}, #{workflowId}, #{projectId}, #{requestId},
+            #{requestJson}, #{planJson}, #{status}, #{outputPath},
+            #{errorMessage}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <resultMap id="SoundTask" type="com.ai168.vedio.entity.SoundTask">
+        <id property="id" column="id"/>
+        <result property="executionId" column="execution_id"/>
+        <result property="projectId" column="project_id"/>
+        <result property="taskKey" column="task_key"/>
+        <result property="type" column="type"/>
+        <result property="status" column="status"/>
+        <result property="text" column="text"/>
+        <result property="parametersJson" column="parameters_json"/>
+        <result property="dependenciesJson" column="dependencies_json"/>
+        <result property="fingerprint" column="fingerprint"/>
+        <result property="providerTaskId" column="provider_task_id"/>
+        <result property="outputPath" column="output_path"/>
+        <result property="errorMessage" column="error_message"/>
+        <result property="reused" column="reused"/>
+        <result property="retryable" column="retryable"/>
+        <result property="claimToken" column="claim_token"/>
+        <result property="claimedAt" column="claimed_at"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <insert id="insertTask">
+        INSERT INTO sound_tasks (
+            id, execution_id, project_id, task_key,
+            type, status, text, parameters_json,
+            dependencies_json, fingerprint, provider_task_id, output_path,
+            error_message, reused, retryable, claim_token,
+            claimed_at, sort_order, created_at, updated_at
+        ) VALUES (
+            #{id}, #{executionId}, #{projectId}, #{taskKey},
+            #{type}, #{status}, #{text}, #{parametersJson},
+            #{dependenciesJson}, #{fingerprint}, #{providerTaskId}, #{outputPath},
+            #{errorMessage}, #{reused}, #{retryable}, #{claimToken},
+            #{claimedAt}, #{sortOrder}, #{createdAt}, #{updatedAt}
+        )
+    </insert>
+
+    <select id="voices" resultMap="ProjectVoices">
+        SELECT *
+        FROM project_voices
+        WHERE project_id = #{projectId}
+    </select>
+
+    <select id="plan" resultMap="WorkflowSoundPlan">
+        SELECT *
+        FROM workflow_sound_plans
+        WHERE workflow_id = #{workflowId}
+    </select>
+
+    <select id="execution" resultMap="SoundExecution">
+        SELECT *
+        FROM sound_executions
+        WHERE id = #{id}
+    </select>
+
+    <select id="request" resultMap="SoundExecution">
+        SELECT *
+        FROM sound_executions
+        WHERE workflow_id = #{workflowId} AND request_id = #{requestId}
+    </select>
+
+    <select id="executions" resultMap="SoundExecution">
+        SELECT *
+        FROM sound_executions
+        WHERE workflow_id = #{workflowId} ORDER BY created_at DESC
+    </select>
+
+    <select id="task" resultMap="SoundTask">
+        SELECT *
+        FROM sound_tasks
+        WHERE id = #{id}
+    </select>
+
+    <select id="tasks" resultMap="SoundTask">
+        SELECT *
+        FROM sound_tasks
+        WHERE execution_id = #{executionId} ORDER BY sort_order, id
+    </select>
+
+    <select id="taskForUpdate" resultMap="SoundTask">
+        SELECT *
+        FROM sound_tasks
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <resultMap id="SoundTaskAttempt" type="com.ai168.vedio.entity.SoundTaskAttempt">
+        <id property="id" column="id"/>
+        <result property="taskId" column="task_id"/>
+        <result property="status" column="status"/>
+        <result property="providerTaskId" column="provider_task_id"/>
+        <result property="outputPath" column="output_path"/>
+        <result property="errorMessage" column="error_message"/>
+        <result property="startedAt" column="started_at"/>
+        <result property="finishedAt" column="finished_at"/>
+        <result property="archivedAt" column="archived_at"/>
+    </resultMap>
+
+    <insert id="insertAttempt">
+        INSERT INTO sound_task_attempts (
+            id, task_id, status, provider_task_id, output_path,
+            error_message, started_at, finished_at, archived_at
+        ) VALUES (
+            #{id}, #{taskId}, #{status}, #{providerTaskId}, #{outputPath},
+            #{errorMessage}, #{startedAt}, #{finishedAt}, #{archivedAt}
+        )
+    </insert>
+
+    <select id="attempts" resultMap="SoundTaskAttempt">
+        SELECT *
+        FROM sound_task_attempts
+        WHERE task_id = #{taskId}
+    </select>
+
+    <select id="reusable" resultMap="SoundTask">
+        SELECT *
+        FROM sound_tasks
+        WHERE project_id = #{projectId} AND fingerprint = #{fingerprint} AND status = 'SUCCEEDED' ORDER BY created_at
+    </select>
+
+    <select id="pending" resultMap="SoundTask">
+        SELECT *
+        FROM sound_tasks
+        WHERE status IN ('WAITING', 'RUNNING')
+            AND claim_token IS NULL
+            AND (
+                status = 'RUNNING'
+                OR NOT EXISTS (
+                    SELECT 1
+                    FROM sound_tasks dependency
+                    WHERE dependency.status &lt;&gt; 'SUCCEEDED'
+                        AND LOCATE(CONCAT('"', dependency.id, '"'), sound_tasks.dependencies_json) &gt; 0
+                )
+            )
+            AND (
+                status = 'RUNNING'
+                OR EXISTS (
+                    SELECT 1
+                    FROM sound_executions
+                    WHERE sound_executions.id = sound_tasks.execution_id
+                        AND sound_executions.status IN ('RUNNING', 'FAILED')
+                )
+            )
+        ORDER BY CASE WHEN status = 'RUNNING' THEN 0 ELSE 1 END, created_at, sort_order
+        LIMIT 100
+    </select>
+
+    <update id="updateVoices">
+        UPDATE project_voices
+        SET voices_json = #{voicesJson}, updated_at = #{updatedAt}
+        WHERE project_id = #{projectId}
+    </update>
+
+    <update id="updatePlan">
+        UPDATE workflow_sound_plans
+        SET revision = #{plan.revision}, plan_json = #{plan.planJson}, updated_at = #{plan.updatedAt}
+        WHERE workflow_id = #{plan.workflowId} AND revision = #{expectedRevision}
+    </update>
+
+    <update id="updateExecution">
+        UPDATE sound_executions
+        SET status = #{status}, output_path = #{outputPath}, error_message = #{errorMessage}, updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <update id="refreshExecutionStatus">
+        UPDATE sound_executions
+        SET status = CASE
+                WHEN EXISTS (
+                    SELECT 1
+                    FROM sound_tasks
+                    WHERE execution_id = #{executionId} AND type = 'FINAL' AND status = 'SUCCEEDED'
+                ) THEN 'SUCCEEDED'
+                ELSE COALESCE((
+                    SELECT status
+                    FROM sound_tasks
+                    WHERE execution_id = #{executionId} AND status IN ('FAILED', 'NEEDS_REVIEW')
+                    ORDER BY sort_order, id
+                    LIMIT 1
+                ), 'RUNNING')
+            END,
+            output_path = (
+                SELECT output_path
+                FROM sound_tasks
+                WHERE execution_id = #{executionId} AND type = 'FINAL' AND status = 'SUCCEEDED'
+                ORDER BY sort_order, id
+                LIMIT 1
+            ),
+            error_message = CASE
+                WHEN EXISTS (
+                    SELECT 1
+                    FROM sound_tasks
+                    WHERE execution_id = #{executionId} AND type = 'FINAL' AND status = 'SUCCEEDED'
+                ) THEN NULL
+                ELSE (
+                    SELECT error_message
+                    FROM sound_tasks
+                    WHERE execution_id = #{executionId} AND status IN ('FAILED', 'NEEDS_REVIEW')
+                    ORDER BY sort_order, id
+                    LIMIT 1
+                )
+            END,
+            updated_at = #{now}
+        WHERE id = #{executionId}
+    </update>
+
+    <update id="claim">
+        UPDATE sound_tasks
+        SET claim_token = #{token}, claimed_at = #{now}, updated_at = #{now}
+        WHERE id = #{id} AND status IN ('WAITING', 'RUNNING') AND claim_token IS NULL
+    </update>
+
+    <update id="finishTask">
+        UPDATE sound_tasks
+        SET status = #{status}, provider_task_id = #{providerTaskId}, output_path = #{outputPath},
+            error_message = #{errorMessage}, retryable = #{retryable}, reused = #{reused},
+            claim_token = NULL, claimed_at = NULL, updated_at = #{updatedAt}
+        WHERE id = #{id} AND claim_token = #{claimToken}
+    </update>
+
+    <update id="retryTask">
+        UPDATE sound_tasks
+        SET status = 'WAITING', provider_task_id = NULL, output_path = NULL, error_message = NULL,
+            claim_token = NULL, claimed_at = NULL, updated_at = #{now}
+        WHERE id = #{id} AND status = 'FAILED' AND retryable = TRUE AND claim_token IS NULL
+    </update>
+
+    <update id="recoverClaims">
+        UPDATE sound_tasks
+        SET status = CASE WHEN provider_task_id IS NULL AND type IN ('DIALOGUE', 'EFFECT', 'MUSIC')
+                THEN 'NEEDS_REVIEW' ELSE status END,
+            error_message = CASE WHEN provider_task_id IS NULL AND type IN ('DIALOGUE', 'EFFECT', 'MUSIC')
+                THEN '提交结果待核对，禁止自动重复收费' ELSE error_message END,
+            claim_token = NULL, claimed_at = NULL
+        WHERE claim_token IS NOT NULL AND claimed_at &lt; #{before}
+    </update>
+</mapper>
